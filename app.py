@@ -1,6 +1,7 @@
 import os
 import html
 import json
+from textwrap import dedent
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -13,183 +14,308 @@ from langchain_core.messages import HumanMessage, AIMessage
 from memory.memory_manager import MemoryManager
 
 
-# ==================================================
-# Environment
-# ==================================================
+# ============================================================
+# ENVIRONMENT
+# ============================================================
 
 load_dotenv()
 
 
-# ==================================================
-# Page Configuration
-# ==================================================
+# ============================================================
+# PAGE CONFIG
+# ============================================================
 
 st.set_page_config(
     page_title="MemoraAI",
     page_icon="🧠",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 
-# ==================================================
-# Custom UI
-# ==================================================
+# ============================================================
+# CUSTOM CSS
+# ============================================================
 
 st.markdown(
-    """
-    <style>
+    dedent(
+        """
+        <style>
 
-    .stApp {
-        background: linear-gradient(
-            135deg,
-            #f8fafc 0%,
-            #eef2ff 50%,
-            #f8fafc 100%
-        );
-    }
+        /* =========================
+           GLOBAL
+        ========================= */
 
-    .block-container {
-        max-width: 1200px;
-        padding-top: 2rem;
-        padding-bottom: 5rem;
-    }
+        .stApp {
+            background:
+                linear-gradient(
+                    135deg,
+                    #f8fafc 0%,
+                    #eef2ff 50%,
+                    #f8fafc 100%
+                );
+        }
 
-    .memora-header {
-        padding: 1.5rem 1.75rem;
-        border-radius: 22px;
-        background: rgba(255, 255, 255, 0.88);
-        border: 1px solid rgba(99, 102, 241, 0.12);
-        box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
-        margin-bottom: 0.4rem;
-    }
+        .block-container {
+            max-width: 1250px;
+            padding-top: 1.5rem;
+            padding-bottom: 5rem;
+        }
 
-    .memora-title {
-        font-size: 2.2rem;
-        font-weight: 800;
-        margin: 0;
-        letter-spacing: -0.03em;
-        color: #1e293b;
-    }
 
-    .memora-subtitle {
-        margin-top: 0.8rem;
-        margin-bottom: 1.5rem;
-        color: #64748b;
-        font-size: 1rem;
-    }
+        /* =========================
+           HEADER
+        ========================= */
 
-    .status-card {
-        padding: 0.75rem 1rem;
-        border-radius: 14px;
-        background: rgba(255, 255, 255, 0.8);
-        border: 1px solid rgba(15, 23, 42, 0.08);
-        margin-bottom: 1rem;
-        color: #475569;
-        font-size: 0.9rem;
-    }
+        .memora-header {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #e2e8f0;
+            border-radius: 24px;
+            padding: 1.4rem 1.7rem;
+            margin-bottom: 0.8rem;
+            box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+        }
 
-    section[data-testid="stSidebar"] {
-        background: #f8fafc;
-        border-right: 1px solid #e2e8f0;
-    }
+        .memora-title {
+            color: #0f172a;
+            font-size: 2.25rem;
+            font-weight: 800;
+            letter-spacing: -0.04em;
+            line-height: 1.2;
+        }
 
-    .memory-card {
-        padding: 0.85rem;
-        border-radius: 15px;
-        background: white;
-        border: 1px solid #e2e8f0;
-        margin-bottom: 0.6rem;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
+        .memora-subtitle {
+            color: #64748b;
+            font-size: 1rem;
+            margin: 0.5rem 0 1.3rem 0;
+        }
 
-    .memory-text {
-        font-size: 0.92rem;
-        line-height: 1.45;
-        color: #1e293b;
-    }
 
-    .memory-category {
-        display: inline-block;
-        margin-top: 0.45rem;
-        padding: 0.18rem 0.55rem;
-        border-radius: 999px;
-        background: #eef2ff;
-        color: #4338ca;
-        font-size: 0.72rem;
-        font-weight: 600;
-    }
+        /* =========================
+           STATUS
+        ========================= */
 
-    .memory-date {
-        color: #94a3b8;
-        font-size: 0.68rem;
-        margin-top: 0.3rem;
-    }
+        .status-card {
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid #e2e8f0;
+            border-radius: 17px;
+            padding: 0.8rem 1.1rem;
+            margin-bottom: 1.2rem;
+            color: #334155;
+            font-size: 0.92rem;
+            box-shadow: 0 3px 14px rgba(15, 23, 42, 0.03);
+        }
 
-    .stButton > button {
-        border-radius: 12px;
-        border: 1px solid #e2e8f0;
-        transition: all 0.2s ease;
-    }
+        .status-ready {
+            color: #166534;
+            font-weight: 600;
+        }
 
-    .stButton > button:hover {
-        border-color: #818cf8;
-        transform: translateY(-1px);
-    }
+        .status-warning {
+            color: #92400e;
+            font-weight: 600;
+        }
 
-    [data-testid="stChatMessage"] {
-        border-radius: 18px;
-        padding: 0.5rem 0.75rem;
-        margin-bottom: 0.6rem;
-    }
 
-    [data-testid="stChatInput"] {
-        border-radius: 18px;
-    }
+        /* =========================
+           VOICE OUTPUT CARD
+        ========================= */
 
-    .voice-hint {
-        text-align: center;
-        color: #64748b;
-        font-size: 0.78rem;
-        margin-top: 0.25rem;
-        margin-bottom: 0.35rem;
-    }
+        .voice-card {
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 1rem 1.15rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+        }
 
-    .soft-divider {
-        height: 1px;
-        background: #e2e8f0;
-        margin: 1rem 0;
-    }
+        .voice-card-title {
+            color: #1e293b;
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.2rem;
+        }
 
-    .voice-status-on {
-        background: #dcfce7;
-        color: #166534;
-        padding: 0.55rem 1rem;
-        border-radius: 12px;
-        text-align: center;
-        font-weight: 600;
-        margin-bottom: 0.7rem;
-    }
+        .voice-card-description {
+            color: #64748b;
+            font-size: 0.82rem;
+            margin-bottom: 0.7rem;
+        }
 
-    .voice-status-off {
-        background: #f1f5f9;
-        color: #475569;
-        padding: 0.55rem 1rem;
-        border-radius: 12px;
-        text-align: center;
-        font-weight: 600;
-        margin-bottom: 0.7rem;
-    }
 
-    </style>
-    """,
-    unsafe_allow_html=True
+        /* =========================
+           VOICE TOGGLE
+        ========================= */
+
+        [data-testid="stWidgetLabel"] p {
+            color: #334155 !important;
+        }
+
+        [data-testid="stToggle"] label {
+            color: #334155 !important;
+        }
+
+        [data-testid="stToggle"] p {
+            color: #334155 !important;
+            font-weight: 600 !important;
+        }
+
+        .voice-on {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 0.55rem 1rem;
+            text-align: center;
+            font-weight: 700;
+        }
+
+        .voice-off {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 0.55rem 1rem;
+            text-align: center;
+            font-weight: 700;
+        }
+
+
+        /* =========================
+           CHAT
+        ========================= */
+
+        [data-testid="stChatMessage"] {
+            border-radius: 17px;
+            padding: 0.7rem 0.9rem;
+            margin-bottom: 0.7rem;
+        }
+
+        [data-testid="stChatMessage"] p {
+            color: #1e293b;
+            line-height: 1.6;
+        }
+
+
+        /* =========================
+           CHAT INPUT
+        ========================= */
+
+        [data-testid="stChatInput"] {
+            border-radius: 16px;
+        }
+
+        [data-testid="stChatInput"] textarea {
+            color: #1e293b !important;
+        }
+
+        [data-testid="stChatInput"] textarea::placeholder {
+            color: #94a3b8 !important;
+        }
+
+
+        /* =========================
+           MICROPHONE
+        ========================= */
+
+        .voice-helper {
+            text-align: center;
+            color: #64748b;
+            font-size: 0.8rem;
+            margin: 0.35rem 0 0.55rem 0;
+        }
+
+
+        /* =========================
+           BUTTONS
+        ========================= */
+
+        .stButton > button {
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+            transition: all 0.2s ease;
+        }
+
+        .stButton > button:hover {
+            border-color: #818cf8;
+            transform: translateY(-1px);
+        }
+
+
+        /* =========================
+           SIDEBAR
+        ========================= */
+
+        section[data-testid="stSidebar"] {
+            background: #f8fafc;
+            border-right: 1px solid #e2e8f0;
+        }
+
+        .sidebar-title {
+            color: #1e293b;
+            font-size: 1.2rem;
+            font-weight: 750;
+        }
+
+        .memory-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 15px;
+            padding: 0.85rem;
+            margin-bottom: 0.65rem;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        .memory-text {
+            color: #1e293b;
+            font-size: 0.9rem;
+            line-height: 1.45;
+        }
+
+        .memory-category {
+            display: inline-block;
+            margin-top: 0.45rem;
+            padding: 0.18rem 0.55rem;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #4338ca;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+
+        .memory-date {
+            color: #94a3b8;
+            font-size: 0.68rem;
+            margin-top: 0.35rem;
+        }
+
+        .soft-divider {
+            height: 1px;
+            background: #e2e8f0;
+            margin: 1rem 0;
+        }
+
+
+        /* =========================
+           ALERT TEXT
+        ========================= */
+
+        [data-testid="stAlert"] {
+            border-radius: 14px;
+        }
+
+        </style>
+        """
+    ),
+    unsafe_allow_html=True,
 )
 
 
-# ==================================================
-# Session State
-# ==================================================
+# ============================================================
+# SESSION STATE
+# ============================================================
 
 if "memory_manager" not in st.session_state:
     st.session_state.memory_manager = MemoryManager()
@@ -207,19 +333,21 @@ if "voice_output_enabled" not in st.session_state:
     st.session_state.voice_output_enabled = True
 
 
-# ==================================================
-# Header
-# ==================================================
+# ============================================================
+# HEADER
+# ============================================================
 
 st.markdown(
-    """
-    <div class="memora-header">
-        <div class="memora-title">
-            🧠 MemoraAI
+    dedent(
+        """
+        <div class="memora-header">
+            <div class="memora-title">
+                🧠 MemoraAI
+            </div>
         </div>
-    </div>
-    """,
-    unsafe_allow_html=True
+        """
+    ),
+    unsafe_allow_html=True,
 )
 
 st.markdown(
@@ -228,43 +356,40 @@ st.markdown(
         Your personal AI assistant with long-term memory
     </div>
     """,
-    unsafe_allow_html=True
+    unsafe_allow_html=True,
 )
 
 
-# ==================================================
-# API Key
-# ==================================================
+# ============================================================
+# API KEY
+# ============================================================
 
 api_key = os.getenv("GOOGLE_API_KEY")
 
 if not api_key:
-
     st.error(
         "GOOGLE_API_KEY not found. Check your .env file."
     )
-
     st.stop()
 
 
-# ==================================================
-# Gemini
-# ==================================================
+# ============================================================
+# GEMINI
+# ============================================================
 
 llm = ChatGoogleGenerativeAI(
     model="gemini-3.6-flash",
     google_api_key=api_key,
-    temperature=0.7
+    temperature=0.7,
 )
 
 
-# ==================================================
-# Text To Speech
-# ==================================================
+# ============================================================
+# TEXT TO SPEECH
+# ============================================================
 
 def speak_text(text: str):
 
-    # NEVER speak when voice output is OFF
     if not st.session_state.voice_output_enabled:
         return
 
@@ -276,43 +401,43 @@ def speak_text(text: str):
     components.html(
         f"""
         <script>
+            const text = {safe_text};
 
-        const text = {safe_text};
+            if ("speechSynthesis" in window) {{
+                window.speechSynthesis.cancel();
 
-        if ("speechSynthesis" in window) {{
+                const utterance =
+                    new SpeechSynthesisUtterance(text);
 
-            window.speechSynthesis.cancel();
+                utterance.rate = 1.0;
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
 
-            const utterance =
-                new SpeechSynthesisUtterance(text);
-
-            utterance.rate = 1.0;
-            utterance.pitch = 1.0;
-            utterance.volume = 1.0;
-
-            window.speechSynthesis.speak(utterance);
-        }}
-
+                window.speechSynthesis.speak(utterance);
+            }}
         </script>
         """,
-        height=0
+        height=0,
     )
 
 
-# ==================================================
-# Main Status
-# ==================================================
+# ============================================================
+# STATUS
+# ============================================================
 
 if st.session_state.gemini_quota_exhausted:
 
     st.markdown(
         """
         <div class="status-card">
-            ⚠️ Gemini quota unavailable ·
+            ⚠️ <span class="status-warning">
+            Gemini quota unavailable
+            </span>
+            &nbsp;·&nbsp;
             🧠 Your saved memories are safe
         </div>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
 else:
@@ -320,32 +445,45 @@ else:
     st.markdown(
         """
         <div class="status-card">
-            🟢 MemoraAI ready ·
+            🟢 <span class="status-ready">
+            MemoraAI ready
+            </span>
+            &nbsp;·&nbsp;
             🧠 Long-term memory enabled
         </div>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
 
-# ==================================================
-# Sidebar - Memory Bank
-# ==================================================
+# ============================================================
+# SIDEBAR — MEMORY BANK
+# ============================================================
 
 with st.sidebar:
 
-    st.markdown("## 🧠 Memory Bank")
-
-    memory_records = (
-        st.session_state
-        .memory_manager
-        .store
-        .get_all_memory_records()
+    st.markdown(
+        '<div class="sidebar-title">🧠 Memory Bank</div>',
+        unsafe_allow_html=True,
     )
 
-    # ----------------------------------------------
-    # SAFE EXTRACTION
-    # ----------------------------------------------
+    st.markdown(
+        '<div class="soft-divider"></div>',
+        unsafe_allow_html=True,
+    )
+
+    try:
+
+        memory_records = (
+            st.session_state
+            .memory_manager
+            .store
+            .get_all_memory_records()
+        )
+
+    except Exception:
+
+        memory_records = {}
 
     if not memory_records:
         memory_records = {}
@@ -353,10 +491,6 @@ with st.sidebar:
     memory_ids = memory_records.get("ids") or []
     memory_documents = memory_records.get("documents") or []
     memory_metadatas = memory_records.get("metadatas") or []
-
-    # ----------------------------------------------
-    # Memories Exist
-    # ----------------------------------------------
 
     if memory_documents:
 
@@ -366,7 +500,7 @@ with st.sidebar:
 
         st.markdown(
             '<div class="soft-divider"></div>',
-            unsafe_allow_html=True
+            unsafe_allow_html=True,
         )
 
         for index, memory in enumerate(memory_documents):
@@ -377,31 +511,26 @@ with st.sidebar:
                 else f"memory_{index}"
             )
 
-            # IMPORTANT:
-            # metadata can be None
             metadata = (
                 memory_metadatas[index]
                 if index < len(memory_metadatas)
                 else {}
             )
 
-            # FIX FOR:
-            # AttributeError: 'NoneType' object has no attribute 'get'
             if metadata is None:
+                metadata = {}
+
+            if not isinstance(metadata, dict):
                 metadata = {}
 
             category = metadata.get(
                 "category",
-                "general"
+                "general",
             )
 
             created_at = metadata.get(
                 "created_at"
             )
-
-            # --------------------------------------
-            # Safe HTML
-            # --------------------------------------
 
             safe_memory = html.escape(
                 str(memory)
@@ -410,10 +539,6 @@ with st.sidebar:
             safe_category = html.escape(
                 str(category)
             )
-
-            # --------------------------------------
-            # Date
-            # --------------------------------------
 
             formatted_date = ""
 
@@ -441,67 +566,60 @@ with st.sidebar:
                     '</div>'
                 )
 
-            # --------------------------------------
-            # Memory Card
-            # --------------------------------------
-
             memory_html = (
                 '<div class="memory-card">'
-
                 '<div class="memory-text">'
                 f'<strong>{index + 1}.</strong> '
                 f'{safe_memory}'
                 '</div>'
-
                 '<div class="memory-category">'
                 f'🏷️ {safe_category}'
                 '</div>'
-
                 f'{date_html}'
-
                 '</div>'
             )
 
             st.markdown(
                 memory_html,
-                unsafe_allow_html=True
+                unsafe_allow_html=True,
             )
-
-            # --------------------------------------
-            # Delete Individual Memory
-            # --------------------------------------
 
             if st.button(
                 "🗑️ Delete",
                 key=f"delete_memory_{memory_id}",
-                use_container_width=True
+                use_container_width=True,
             ):
 
-                st.session_state.memory_manager.store.delete_memory_by_id(
-                    memory_id
-                )
+                try:
+
+                    (
+                        st.session_state
+                        .memory_manager
+                        .store
+                        .delete_memory_by_id(
+                            memory_id
+                        )
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Could not delete memory: {e}"
+                    )
 
                 st.rerun()
 
-        # ------------------------------------------
-        # Clear All
-        # ------------------------------------------
-
         st.markdown(
             '<div class="soft-divider"></div>',
-            unsafe_allow_html=True
+            unsafe_allow_html=True,
         )
 
         if st.button(
             "🧹 Clear All Memories",
-            use_container_width=True
+            use_container_width=True,
         ):
 
             st.session_state.confirm_clear_memories = True
-
-        # ------------------------------------------
-        # Confirmation
-        # ------------------------------------------
 
         if st.session_state.confirm_clear_memories:
 
@@ -516,15 +634,23 @@ with st.sidebar:
                 if st.button(
                     "Delete",
                     use_container_width=True,
-                    key="confirm_delete_all"
+                    key="confirm_delete_all",
                 ):
 
-                    (
-                        st.session_state
-                        .memory_manager
-                        .store
-                        .clear_all_memories()
-                    )
+                    try:
+
+                        (
+                            st.session_state
+                            .memory_manager
+                            .store
+                            .clear_all_memories()
+                        )
+
+                    except Exception as e:
+
+                        st.error(
+                            f"Could not clear memories: {e}"
+                        )
 
                     st.session_state.confirm_clear_memories = False
 
@@ -535,7 +661,7 @@ with st.sidebar:
                 if st.button(
                     "Cancel",
                     use_container_width=True,
-                    key="cancel_delete_all"
+                    key="cancel_delete_all",
                 ):
 
                     st.session_state.confirm_clear_memories = False
@@ -550,112 +676,123 @@ with st.sidebar:
         )
 
 
-# ==================================================
-# Voice Output Control
-# ==================================================
+# ============================================================
+# VOICE OUTPUT
+# ============================================================
 
-st.markdown("### 🔊 Voice Output")
+st.markdown(
+    dedent(
+        """
+        <div class="voice-card">
+            <div class="voice-card-title">
+                🔊 Voice Output
+            </div>
+            <div class="voice-card-description">
+                Choose whether MemoraAI should speak its responses.
+            </div>
+        </div>
+        """
+    ),
+    unsafe_allow_html=True,
+)
 
-voice_col1, voice_col2 = st.columns([3, 1])
+voice_col1, voice_col2 = st.columns(
+    [4, 1],
+    vertical_alignment="center",
+)
 
 with voice_col1:
 
-    st.session_state.voice_output_enabled = st.toggle(
+    voice_enabled = st.toggle(
         "Speak AI responses",
         value=st.session_state.voice_output_enabled,
-        key="voice_output_toggle"
+        key="voice_output_toggle",
     )
+
+    st.session_state.voice_output_enabled = voice_enabled
 
 with voice_col2:
 
-    if st.session_state.voice_output_enabled:
+    if voice_enabled:
 
         st.markdown(
-            '<div class="voice-status-on">🔊 ON</div>',
-            unsafe_allow_html=True
+            '<div class="voice-on">🔊 ON</div>',
+            unsafe_allow_html=True,
         )
 
     else:
 
         st.markdown(
-            '<div class="voice-status-off">🔇 OFF</div>',
-            unsafe_allow_html=True
+            '<div class="voice-off">🔇 OFF</div>',
+            unsafe_allow_html=True,
         )
 
 
-if st.session_state.voice_output_enabled:
-
-    st.caption(
-        "🔊 AI responses will be spoken."
-    )
-
-else:
-
-    st.caption(
-        "🔇 AI responses will stay silent."
-    )
-
-
-# ==================================================
-# Previous Messages
-# ==================================================
+# ============================================================
+# CHAT HISTORY
+# ============================================================
 
 for message in st.session_state.messages:
 
-    with st.chat_message(message["role"]):
+    with st.chat_message(
+        message["role"]
+    ):
 
         st.markdown(
             message["content"]
         )
 
 
-# ==================================================
-# Voice Input Helper
-# ==================================================
+# ============================================================
+# VOICE INPUT HELPER
+# ============================================================
 
 st.markdown(
     """
-    <div class="voice-hint">
+    <div class="voice-helper">
         🎤 Use the microphone for voice input
     </div>
     """,
-    unsafe_allow_html=True
+    unsafe_allow_html=True,
 )
 
 
-# ==================================================
-# Chat + Microphone
-# ==================================================
+# ============================================================
+# INPUT AREA
+# ============================================================
 
-col1, col2 = st.columns([6, 1])
+input_col1, input_col2 = st.columns(
+    [6, 1],
+    vertical_alignment="center",
+)
 
-with col1:
+with input_col1:
 
     typed_prompt = st.chat_input(
         "Ask MemoraAI anything..."
     )
 
-with col2:
+with input_col2:
 
     voice_prompt = speech_to_text(
         language="en",
         start_prompt="🎤",
         stop_prompt="⏹️",
         just_once=True,
-        key="voice_input"
+        key="voice_input",
     )
 
 
-# ==================================================
-# Select Prompt
-# ==================================================
+# ============================================================
+# SELECT PROMPT
+# ============================================================
 
 prompt = voice_prompt or typed_prompt
 
 
-# ==================================================
-# Process Prompt
-# ==================================================
+# ============================================================
+# PROCESS PROMPT
+# ============================================================
 
 if prompt:
 
@@ -664,14 +801,14 @@ if prompt:
     if not prompt:
         st.stop()
 
-    # ----------------------------------------------
-    # User Message
-    # ----------------------------------------------
+    # ========================================================
+    # USER MESSAGE
+    # ========================================================
 
     st.session_state.messages.append(
         {
             "role": "user",
-            "content": prompt
+            "content": prompt,
         }
     )
 
@@ -679,9 +816,10 @@ if prompt:
 
         st.markdown(prompt)
 
-    # ----------------------------------------------
-    # Memory Extraction
-    # ----------------------------------------------
+
+    # ========================================================
+    # MEMORY EXTRACTION
+    # ========================================================
 
     new_memory = None
 
@@ -707,21 +845,16 @@ if prompt:
 
                 st.session_state.gemini_quota_exhausted = True
 
-                st.warning(
-                    "⚠️ Gemini quota reached. "
-                    "Your memories are safe."
-                )
-
             else:
 
                 st.warning(
-                    "⚠️ Memory extraction is "
-                    "temporarily unavailable."
+                    "⚠️ Memory extraction is temporarily unavailable."
                 )
 
-    # ----------------------------------------------
-    # Retrieve Memories
-    # ----------------------------------------------
+
+    # ========================================================
+    # RETRIEVE RELEVANT MEMORIES
+    # ========================================================
 
     try:
 
@@ -739,44 +872,46 @@ if prompt:
 
         relevant_memories = []
 
-    # ==================================================
-    # Gemini Quota Unavailable
-    # ==================================================
+
+    # ========================================================
+    # GEMINI QUOTA UNAVAILABLE
+    # ========================================================
 
     if st.session_state.gemini_quota_exhausted:
 
         answer = (
-            "⚠️ Gemini's free-tier API quota "
-            "has been reached.\n\n"
+            "⚠️ Gemini's free-tier API quota has been reached.\n\n"
             "Your saved memories are safe. "
-            "The AI response will be available "
-            "again when the Gemini quota becomes "
-            "available."
+            "Please try again when the quota becomes available."
         )
 
         with st.chat_message("assistant"):
 
             st.markdown(answer)
 
-        speak_text(answer)
+        # Speak only when enabled
+        if st.session_state.voice_output_enabled:
 
-    # ==================================================
-    # Gemini Available
-    # ==================================================
+            speak_text(answer)
+
+
+    # ========================================================
+    # GEMINI AVAILABLE
+    # ========================================================
 
     else:
 
         chat_history = []
 
-        # ----------------------------------------------
-        # Memory Context
-        # ----------------------------------------------
+
+        # ====================================================
+        # MEMORY CONTEXT
+        # ====================================================
 
         if relevant_memories:
 
             memory_context = (
-                "Relevant information remembered "
-                "about the user:\n\n"
+                "Relevant information remembered about the user:\n\n"
                 + "\n".join(
                     f"- {memory}"
                     for memory in relevant_memories
@@ -793,9 +928,10 @@ if prompt:
                 )
             )
 
-        # ----------------------------------------------
-        # Conversation History
-        # ----------------------------------------------
+
+        # ====================================================
+        # CONVERSATION HISTORY
+        # ====================================================
 
         for message in st.session_state.messages:
 
@@ -815,9 +951,10 @@ if prompt:
                     )
                 )
 
-        # ----------------------------------------------
-        # Gemini Response
-        # ----------------------------------------------
+
+        # ====================================================
+        # GEMINI RESPONSE
+        # ====================================================
 
         answer = None
 
@@ -831,25 +968,22 @@ if prompt:
                         chat_history
                     )
 
-                # ----------------------------------
-                # Extract Gemini Text
-                # ----------------------------------
 
-                if isinstance(
-                    response.content,
-                    str
-                ):
+                # ============================================
+                # RESPONSE EXTRACTION
+                # ============================================
 
-                    answer = response.content
+                content = response.content
 
-                elif isinstance(
-                    response.content,
-                    list
-                ):
+                if isinstance(content, str):
+
+                    answer = content
+
+                elif isinstance(content, list):
 
                     parts = []
 
-                    for item in response.content:
+                    for item in content:
 
                         if isinstance(item, dict):
 
@@ -868,20 +1002,16 @@ if prompt:
 
                 else:
 
-                    answer = str(
-                        response.content
-                    )
+                    answer = str(content)
 
-                # ----------------------------------
-                # Safety fallback
-                # ----------------------------------
 
                 if not answer:
 
                     answer = (
-                        "I received an empty response "
-                        "from Gemini. Please try again."
+                        "I received an empty response from Gemini. "
+                        "Please try again."
                     )
+
 
             except Exception as e:
 
@@ -896,30 +1026,32 @@ if prompt:
                     st.session_state.gemini_quota_exhausted = True
 
                     answer = (
-                        "⚠️ Gemini's free-tier API "
-                        "quota has been reached.\n\n"
+                        "⚠️ Gemini's free-tier API quota "
+                        "has been reached.\n\n"
                         "Your saved memories are safe. "
-                        "Please try again when the "
-                        "quota becomes available."
+                        "Please try again when the quota "
+                        "becomes available."
                     )
 
                 else:
 
                     answer = (
-                        "⚠️ Something went wrong "
-                        "while connecting to Gemini.\n\n"
+                        "⚠️ Something went wrong while "
+                        "connecting to Gemini.\n\n"
                         f"Error: {error_text}"
                     )
 
-            # ------------------------------------------
-            # Display Answer
-            # ------------------------------------------
+
+            # ============================================
+            # DISPLAY ANSWER
+            # ============================================
 
             st.markdown(answer)
 
-            # ------------------------------------------
-            # Speak Only If ON
-            # ------------------------------------------
+
+            # ============================================
+            # TEXT TO SPEECH
+            # ============================================
 
             if (
                 answer
@@ -928,20 +1060,22 @@ if prompt:
 
                 speak_text(answer)
 
-    # ==================================================
-    # Save Assistant Response
-    # ==================================================
+
+    # ========================================================
+    # SAVE ASSISTANT MESSAGE
+    # ========================================================
 
     st.session_state.messages.append(
         {
             "role": "assistant",
-            "content": answer
+            "content": answer,
         }
     )
 
-    # ==================================================
-    # Refresh Sidebar Only When New Memory Saved
-    # ==================================================
+
+    # ========================================================
+    # REFRESH SIDEBAR IF NEW MEMORY
+    # ========================================================
 
     if new_memory:
 
