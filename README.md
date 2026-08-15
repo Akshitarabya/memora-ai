@@ -1,352 +1,627 @@
-\# 🧠 MemoraAI
+# 🧠 MemoraAI
 
+> A personal AI assistant with long-term memory, intelligent memory management, voice input, and optional voice output.
 
+MemoraAI is a Streamlit-based AI assistant designed to remember useful information about the user across conversations.
 
-\*\*MemoraAI\*\* is a personal AI assistant built with \*\*Streamlit, Google Gemini, LangChain, and ChromaDB\*\* that can remember useful information about the user across conversations.
+Instead of treating every conversation as a fresh session, MemoraAI stores relevant user information as long-term memories, categorizes those memories, retrieves relevant information when needed, and provides context-aware responses using Google's Gemini API.
 
+---
 
+## ✨ Features
 
-Instead of treating every message as completely new, MemoraAI extracts important information, stores it as long-term memory, retrieves relevant memories when needed, and uses them to make responses more personalized.
+* 🧠 **Long-term memory**
 
+  * Stores useful information about the user.
+  * Memories persist across application sessions.
 
+* 🔎 **Semantic memory retrieval**
 
-\## ✨ Features
+  * Retrieves relevant stored memories for a new user query.
+  * Uses ChromaDB as the vector database.
 
+* 🧩 **Intelligent memory management**
 
+  * Extracts useful information from user messages.
+  * Detects duplicate memories.
+  * Handles preference conflicts.
+  * Categorizes memories.
 
-\* 🧠 \*\*Long-Term Memory\*\* — Stores useful information about the user.
+* 🏷️ **Memory categorization**
 
-\* 🔎 \*\*Relevant Memory Retrieval\*\* — Retrieves memories related to the current query.
+  * Profile
+  * Goal
+  * Skill
+  * Career
+  * Preference
+  * General
 
-\* 🏷️ \*\*Automatic Categorization\*\* — Categorizes memories into profile, goal, skill, preference, career, interest, and general.
+* 🎤 **Voice input**
 
-\* ♻️ \*\*Duplicate Detection\*\* — Prevents the same memory from being stored repeatedly.
+  * Users can interact with MemoraAI using microphone input.
 
-\* 🔄 \*\*Preference Conflict Handling\*\* — Removes outdated conflicting programming-language preferences.
+* 🔊 **Optional voice output**
 
-\* 💬 \*\*AI Chat\*\* — Uses Google Gemini for conversational responses.
+  * AI responses can be spoken aloud.
+  * Voice output can be turned ON or OFF using the UI toggle.
 
-\* 🎤 \*\*Voice Input\*\* — Allows users to interact using speech.
+* 💬 **Conversational interface**
 
-\* 🔊 \*\*Text-to-Speech\*\* — Reads AI responses aloud.
+  * Chat-style interaction using Streamlit.
 
-\* 🗑️ \*\*Memory Management\*\* — Users can delete individual memories.
+* 🗑️ **Memory management UI**
 
-\* 🧹 \*\*Clear All Memories\*\* — Allows users to remove all stored memories.
+  * View saved memories.
+  * Delete individual memories.
+  * Clear all memories.
 
-\* 🖥️ \*\*Interactive UI\*\* — Clean Streamlit-based interface with a dedicated memory sidebar.
+* 🛡️ **Graceful Gemini quota handling**
 
-\* 🔐 \*\*Environment Variable Protection\*\* — API keys are stored through `.env` and excluded from Git.
+  * Detects Gemini API quota exhaustion.
+  * Prevents the application from crashing.
+  * Keeps previously saved memories safe.
 
+---
 
-
-\## 🛠️ Tech Stack
-
-
-
-| Technology             | Purpose                         |
-
-| ---------------------- | ------------------------------- |
-
-| Python                 | Core programming language       |
-
-| Streamlit              | Web application and UI          |
-
-| Google Gemini          | Large language model            |
-
-| LangChain              | LLM integration                 |
-
-| ChromaDB               | Long-term vector memory storage |
-
-| Python-dotenv          | Environment variable management |
-
-| Streamlit Mic Recorder | Voice input                     |
-
-
-
-\## 🏗️ Project Structure
-
-
+# 🏗️ System Architecture
 
 ```text
-
-memora-ai/
-
-│
-
-├── app.py
-
-├── requirements.txt
-
-├── .gitignore
-
-├── README.md
-
-│
-
-└── memory/
-
-&#x20;   ├── \_\_init\_\_.py
-
-&#x20;   ├── memory\_manager.py
-
-&#x20;   ├── memory\_extractor.py
-
-&#x20;   └── vector\_store.py
-
+                         ┌──────────────────────┐
+                         │        User          │
+                         └──────────┬───────────┘
+                                    │
+                         Text / Voice Input
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │    Streamlit UI      │
+                         │       app.py         │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │   Memory Manager     │
+                         │  memory_manager.py   │
+                         └───────┬───────┬──────┘
+                                 │       │
+                    Extract      │       │ Retrieve
+                                 │       │
+                                 ▼       ▼
+                    ┌────────────────┐  ┌────────────────┐
+                    │ Memory         │  │ ChromaDB       │
+                    │ Extractor      │  │ Vector Store   │
+                    │                │  │                │
+                    │ memory_        │  │ vector_store.py│
+                    │ extractor.py   │  │                │
+                    └───────┬────────┘  └───────┬────────┘
+                            │                   │
+                            │ Save              │ Relevant
+                            ▼                   │ Memories
+                    ┌───────────────────────────┘
+                    │
+                    ▼
+             ┌──────────────────────┐
+             │    Gemini LLM        │
+             │  Context + Memories  │
+             └──────────┬───────────┘
+                        │
+                        ▼
+             ┌──────────────────────┐
+             │    AI Response       │
+             └──────────┬───────────┘
+                        │
+                ┌───────┴────────┐
+                │                │
+                ▼                ▼
+          Text Response     Optional Voice
+                            Output (TTS)
 ```
 
+---
 
+# 🔄 How MemoraAI Works
 
-\## 🔄 How It Works
+When a user sends a message, the application follows a memory-aware pipeline.
 
+### 1. User sends a message
 
+The user can provide input through:
+
+* Text chat
+* Microphone voice input
+
+### 2. Memory extraction
+
+The message is passed to the `MemoryManager`, which determines whether the message contains useful information worth remembering.
+
+For example:
 
 ```text
+"I am preparing for software engineering internships."
+```
 
+can become a long-term goal memory.
+
+Another example:
+
+```text
+"My favorite programming language is Python."
+```
+
+can become a skill/preference-related memory.
+
+### 3. Duplicate detection
+
+Before saving a new memory, MemoraAI checks whether a similar memory already exists.
+
+This helps prevent unnecessary duplicate memories.
+
+### 4. Preference conflict handling
+
+When a new preference conflicts with an existing preference, the memory manager can update the stored information instead of keeping contradictory memories.
+
+For example:
+
+```text
+Existing:
+"I like Python."
+
+New:
+"I prefer Java over Python."
+```
+
+The system can replace the outdated preference instead of storing both as active preferences.
+
+### 5. Memory categorization
+
+Useful memories are categorized to make the memory bank easier to understand.
+
+Example categories include:
+
+```text
+profile
+goal
+skill
+career
+preference
+general
+```
+
+### 6. Memory storage
+
+Memories are stored using ChromaDB.
+
+The vector store provides persistent storage and enables relevant memories to be retrieved later.
+
+### 7. Relevant memory retrieval
+
+When a new question arrives, MemoraAI searches the stored memories for information relevant to that query.
+
+For example:
+
+```text
+User:
+"What kind of projects should I build?"
+```
+
+If the system remembers:
+
+```text
+"I enjoy building AI applications."
+"Loves building machine learning projects."
+```
+
+those memories can be included as context for the Gemini model.
+
+### 8. Gemini response generation
+
+The retrieved memories are combined with the conversation context and sent to Gemini.
+
+Gemini then generates the final response.
+
+### 9. Optional voice output
+
+The generated response can optionally be spoken using browser speech synthesis.
+
+Users can control this using the **Voice Output ON/OFF** toggle.
+
+---
+
+# 🧠 Memory Architecture
+
+MemoraAI separates memory management from the user interface.
+
+```text
 User Message
-
-&#x20;    │
-
-&#x20;    ▼
-
-Memory Extraction
-
-&#x20;    │
-
-&#x20;    ▼
-
-Important Information?
-
-&#x20;  ┌─┴─┐
-
-&#x20; Yes  No
-
-&#x20;  │
-
-&#x20;  ▼
-
-Categorization
-
-&#x20;  │
-
-&#x20;  ▼
-
-Duplicate / Conflict Check
-
-&#x20;  │
-
-&#x20;  ▼
-
-ChromaDB Memory Store
-
-&#x20;  │
-
-&#x20;  └──────────────┐
-
-&#x20;                 ▼
-
-&#x20;            User Query
-
-&#x20;                 │
-
-&#x20;                 ▼
-
-&#x20;       Relevant Memory Retrieval
-
-&#x20;                 │
-
-&#x20;                 ▼
-
-&#x20;       Gemini + Conversation
-
-&#x20;                 │
-
-&#x20;                 ▼
-
-&#x20;            AI Response
-
+     │
+     ▼
+MemoryManager
+     │
+     ├── Memory Extraction
+     │
+     ├── Duplicate Detection
+     │
+     ├── Conflict Handling
+     │
+     ├── Categorization
+     │
+     └── Storage
+            │
+            ▼
+        ChromaDB
+            │
+            ▼
+     Relevant Memories
+            │
+            ▼
+       Gemini Context
 ```
 
+This separation makes the memory system easier to maintain and extend independently of the Streamlit UI.
 
+---
 
-\## 🧠 Memory Categories
+# 🗂️ Project Structure
 
+```text
+memora-ai/
+│
+├── app.py
+│
+├── memory/
+│   ├── memory_extractor.py
+│   ├── memory_manager.py
+│   └── vector_store.py
+│
+├── requirements.txt
+├── README.md
+├── .gitignore
+│
+├── .env                 # Local only - not committed
+├── chroma_db/           # Local vector database - not committed
+└── venv/                # Local virtual environment - not committed
+```
 
+### `app.py`
 
-MemoraAI automatically categorizes saved memories into:
+Main Streamlit application.
 
+Responsible for:
 
+* User interface
+* Chat interaction
+* Voice input
+* Voice output
+* Gemini interaction
+* Memory bank UI
+* Memory deletion
+* Quota handling
+* Session state
 
-\* \*\*Profile\*\* — Personal information such as name or location.
+### `memory/memory_extractor.py`
 
-\* \*\*Goal\*\* — Goals and plans.
+Responsible for extracting useful long-term information from user messages using the Gemini model.
 
-\* \*\*Skill\*\* — Programming and technical skills.
+### `memory/memory_manager.py`
 
-\* \*\*Preference\*\* — Likes, dislikes, and preferences.
+Acts as the main memory orchestration layer.
 
-\* \*\*Career\*\* — Internship, job, resume, and interview-related information.
+Responsible for:
 
-\* \*\*Interest\*\* — Projects and areas of interest.
+* Saving user memories
+* Duplicate detection
+* Preference conflict handling
+* Memory categorization
+* Relevant memory retrieval
 
-\* \*\*General\*\* — Information that does not fit another category.
+### `memory/vector_store.py`
 
+Handles interaction with ChromaDB.
 
+Responsible for:
 
-\## 🔐 Environment Setup
+* Adding memories
+* Retrieving memories
+* Listing memories
+* Deleting memories
+* Clearing stored memories
 
+---
 
+# 🛠️ Tech Stack
+
+| Technology                  | Purpose                                      |
+| --------------------------- | -------------------------------------------- |
+| Python                      | Core programming language                    |
+| Streamlit                   | Web application UI                           |
+| LangChain                   | LLM integration and message handling         |
+| Gemini API                  | AI response generation and memory extraction |
+| ChromaDB                    | Vector database / persistent memory storage  |
+| streamlit-mic-recorder      | Voice input                                  |
+| Browser SpeechSynthesis API | Voice output                                 |
+| python-dotenv               | Environment variable management              |
+
+---
+
+# 🎤 Voice Interaction
+
+MemoraAI supports both voice input and voice output.
+
+### Voice Input
+
+The microphone interface uses:
+
+```text
+streamlit-mic-recorder
+```
+
+The recorded speech is converted into text and processed through the same memory-aware pipeline as typed input.
+
+### Voice Output
+
+AI responses can be spoken using the browser's built-in:
+
+```text
+SpeechSynthesis API
+```
+
+Voice output is optional.
+
+The user can switch between:
+
+```text
+🔊 ON
+🔇 OFF
+```
+
+without affecting the normal text response.
+
+---
+
+# 🔐 Environment Variables
 
 Create a `.env` file in the project root:
 
+```env
+GOOGLE_API_KEY=your_gemini_api_key
+```
 
+The `.env` file must never be committed to GitHub.
+
+It is already excluded through `.gitignore`.
+
+---
+
+# ⚙️ Installation
+
+## 1. Clone the repository
+
+```bash
+git clone https://github.com/Akshitarabya/memora-ai.git
+cd memora-ai
+```
+
+## 2. Create a virtual environment
+
+```bash
+python -m venv venv
+```
+
+## 3. Activate the environment
+
+### Windows
+
+```bash
+venv\Scripts\activate
+```
+
+### macOS / Linux
+
+```bash
+source venv/bin/activate
+```
+
+## 4. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+## 5. Configure the Gemini API key
+
+Create `.env`:
 
 ```env
-
-GOOGLE\_API\_KEY=your\_google\_gemini\_api\_key
-
+GOOGLE_API_KEY=your_gemini_api_key
 ```
 
-
-
-The `.env` file is excluded through `.gitignore` and should \*\*never be committed to GitHub\*\*.
-
-
-
-\## 🚀 Installation
-
-
-
-Clone the repository and enter the project directory:
-
-
+## 6. Run the application
 
 ```bash
-
-git clone <your-repository-url>
-
-cd memora-ai
-
-```
-
-
-
-Create and activate a virtual environment:
-
-
-
-```bash
-
-python -m venv venv
-
-```
-
-
-
-\### Windows
-
-
-
-```powershell
-
-venv\\Scripts\\activate
-
-```
-
-
-
-Install dependencies:
-
-
-
-```bash
-
-pip install -r requirements.txt
-
-```
-
-
-
-\## ▶️ Run the Application
-
-
-
-Start the Streamlit application:
-
-
-
-```bash
-
 streamlit run app.py
-
 ```
 
+The application will open in the browser.
 
+---
 
-The application will open in your browser.
+# 🧪 Testing
 
+The core memory functionality was manually tested during development.
 
+### Memory Store
 
-\## 🧪 Testing
+Tested:
 
+* Retrieving all memories
+* Adding memories
+* Persistent memory storage
 
+### Duplicate Detection
 
-The project includes testing for important memory functionality such as:
+Tested with:
 
+```text
+"my name is akshita"
+```
 
+Result:
 
-\* Memory storage
+```text
+True
+```
 
-\* Memory retrieval
+for an existing memory.
 
-\* Duplicate detection
+A completely different statement correctly returned:
 
-\* Preference conflict handling
+```text
+False
+```
 
-\* Automatic memory categorization
+### Preference Conflict
 
+Tested the transition from:
 
+```text
+"I like Python"
+```
 
-\## ⚠️ Gemini API Quota
+to:
 
+```text
+"I prefer Java."
+```
 
+The previous conflicting preference was removed successfully.
 
-MemoraAI uses the Google Gemini API. If the available free-tier quota is exhausted, AI responses may temporarily become unavailable.
+### Memory Categorization
 
+Tested examples for:
 
+```text
+Goal
+Profile
+Skill
+Career
+Preference
+```
 
-The application handles quota errors gracefully and keeps previously stored memories safe.
+### Voice Testing
 
+Tested:
 
+* Voice recording
+* Voice-to-text input
+* AI response generation
+* Voice output
+* Voice output ON/OFF control
 
-\## 🔮 Future Improvements
+### Gemini API Testing
 
+A direct Gemini test successfully returned:
 
+```text
+OK
+```
 
-Possible future improvements include:
+The application also handles Gemini free-tier quota exhaustion gracefully instead of crashing.
 
+---
 
+# 🛡️ Quota Handling
 
-\* Better semantic conflict detection
+MemoraAI detects Gemini API quota errors such as:
 
-\* More advanced memory ranking
+```text
+RESOURCE_EXHAUSTED
+429
+```
 
-\* Conversation summarization
+When the free-tier quota is unavailable:
 
-\* User authentication
+* The application remains usable.
+* Previously saved memories are preserved.
+* The user receives a clear quota message.
+* The application avoids repeatedly attempting unavailable Gemini requests.
 
-\* Persistent cloud storage
+This prevents quota-related failures from breaking the entire application.
 
-\* Improved voice interaction
+---
 
-\* Memory editing
+# 💡 Example Interaction
 
-\* Memory importance scoring
+### User
 
-\* Multi-user support
+```text
+I am preparing for software engineering internships.
+```
 
+### MemoraAI
 
+The information can be stored as a long-term goal.
 
+Later:
 
+### User
+
+```text
+What should I focus on for my preparation?
+```
+
+MemoraAI can retrieve the stored goal and use it as context while generating the response.
+
+---
+
+# 🎯 Why This Project?
+
+Most basic chatbot applications are stateless.
+
+Every new conversation starts with little or no knowledge of the user.
+
+MemoraAI explores a more practical architecture:
+
+```text
+LLM
++
+Persistent Memory
++
+Semantic Retrieval
++
+Memory Management
++
+Voice Interaction
+```
+
+The goal is to build an assistant that can maintain useful user context instead of treating every message independently.
+
+---
+
+# 🚀 Future Improvements
+
+Possible future extensions include:
+
+* More advanced memory ranking
+* Memory importance scoring
+* Memory expiration
+* Better temporal memory handling
+* Conversation summarization
+* Multiple memory types
+* Improved voice interaction
+* Streaming AI responses
+* Authentication and multi-user memory
+* Cloud-based vector storage
+* More advanced agentic workflows
+
+---
+
+# ⚠️ Current Limitations
+
+* Gemini API usage is subject to the selected API tier and quota limits.
+* Voice output depends on browser speech synthesis support.
+* The current application is designed primarily for a single local user.
+* ChromaDB storage is local in the current setup.
+* API availability can affect AI-generated responses.
+
+---
 
